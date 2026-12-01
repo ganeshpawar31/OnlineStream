@@ -1,0 +1,14 @@
+{
+  "name": "localwatch",
+  "version": "1.0.0",
+  "description": "LocalWatch - Locally hosted synchronized media streaming and chat",
+  "main": "server/server.js",
+  "scripts": {
+    "build": "cd client && npm run build",
+    "start": "cd server && npm start",
+    "dev": "cd server && npm start"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

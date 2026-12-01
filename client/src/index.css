@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --color-background: #080808;
+    --color-surface: #141414;
+    --color-surface-elevated: #1f1f1f;
+    --color-text-primary: #ffffff;
+    --color-text-secondary: #b3b3b3;
+    --color-text-muted: #777777;
+    --color-accent: #e5093f;
+    --color-accent-hover: #f31a50;
+    --color-accent-active: #c90735;
+    --color-border: #2a2a2a;
+
+    /* Light dashboard theme (home page) */
+    --dash-bg: #f5f7fa;
+    --dash-surface: #ffffff;
+    --dash-text: #1a1a2e;
+    --dash-text-secondary: #64748b;
+    --dash-text-muted: #94a3b8;
+    --dash-border: #e2e8f0;
+    --dash-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06);
+    --dash-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.08);
+    --dash-primary: #e5093f;
+    --dash-primary-light: #fde8ec;
+    --dash-success: #16a34a;
+    --dash-success-light: #dcfce7;
+    --dash-warning: #dc2626;
+    --dash-warning-light: #fef2f2;
+    --dash-info: #4f46e5;
+    --dash-info-light: #eef2ff;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-text-primary);
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+}
+
+/* Background image overlay container */
+.bg-netflix-container {
+  background-image: url('/bg-netflix.jpg');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  position: relative;
+}
+
+.bg-netflix-overlay {
+  background: linear-gradient(
+    180deg,
+    rgba(8, 8, 8, 0.75) 0%,
+    rgba(8, 8, 8, 0.90) 40%,
+    rgba(8, 8, 8, 0.98) 100%
+  );
+}
+
+.glass-panel {
+  background: rgba(20, 20, 20, 0.85);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--color-border);
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0d0d0d;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2a2a2a;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #e5093f;
+}
+
+/* Chat message entrance animation */
+@keyframes chatSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-chat-slide-in {
+  animation: chatSlideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

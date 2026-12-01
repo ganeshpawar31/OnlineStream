@@ -1,0 +1,7 @@
+suppose you are user
+you click on pay now button
+the frontend will send json file as req to backend 
+then backend asks razorpay to create an order
+user selects upi card
+razorpay gives payment information 
+then the payment get verify 
