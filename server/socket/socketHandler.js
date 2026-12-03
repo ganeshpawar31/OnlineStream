@@ -48,21 +48,29 @@ function setupSocket(io) {
       });
     });
 
-    // Playback: PLAY (Host only)
-    socket.on('play', ({ roomId, userId, position }) => {
-      if (!roomId || !userId) return;
+    const validateRoomParticipant = (roomId, userId) => {
+      if (!roomId || !userId) return null;
       const formattedRoomId = roomId.toUpperCase();
       const room = roomStore.getRoom(formattedRoomId);
-      if (!room) return;
-      if (room.hostId !== userId) {
-        socket.emit('error_message', { message: 'Only the host can control playback.' });
-        return;
+      if (!room) return null;
+
+      const isParticipant = room.participants.some(p => p.userId === userId);
+      if (!isParticipant) {
+        socket.emit('error_message', { message: 'Only room participants can control playback.' });
+        return null;
       }
 
-      // Update room playback state
+      return { formattedRoomId, room };
+    };
+
+    // Playback: PLAY (Any room participant)
+    socket.on('play', ({ roomId, userId, position }) => {
+      const validated = validateRoomParticipant(roomId, userId);
+      if (!validated) return;
+      const { formattedRoomId } = validated;
+
       const newState = roomStore.updatePlayback(formattedRoomId, true, position);
-      
-      // Broadcast to room
+
       io.to(formattedRoomId).emit('playback_play', {
         position: newState.position,
         timestamp: newState.lastUpdated,
@@ -70,16 +78,11 @@ function setupSocket(io) {
       });
     });
 
-    // Playback: PAUSE (Host only)
+    // Playback: PAUSE (Any room participant)
     socket.on('pause', ({ roomId, userId, position }) => {
-      if (!roomId || !userId) return;
-      const formattedRoomId = roomId.toUpperCase();
-      const room = roomStore.getRoom(formattedRoomId);
-      if (!room) return;
-      if (room.hostId !== userId) {
-        socket.emit('error_message', { message: 'Only the host can control playback.' });
-        return;
-      }
+      const validated = validateRoomParticipant(roomId, userId);
+      if (!validated) return;
+      const { formattedRoomId } = validated;
 
       const newState = roomStore.updatePlayback(formattedRoomId, false, position);
 
@@ -90,16 +93,11 @@ function setupSocket(io) {
       });
     });
 
-    // Playback: SEEK (Host only)
+    // Playback: SEEK (Any room participant)
     socket.on('seek', ({ roomId, userId, position }) => {
-      if (!roomId || !userId) return;
-      const formattedRoomId = roomId.toUpperCase();
-      const room = roomStore.getRoom(formattedRoomId);
-      if (!room) return;
-      if (room.hostId !== userId) {
-        socket.emit('error_message', { message: 'Only the host can seek video.' });
-        return;
-      }
+      const validated = validateRoomParticipant(roomId, userId);
+      if (!validated) return;
+      const { formattedRoomId, room } = validated;
 
       const newState = roomStore.updatePlayback(formattedRoomId, room.playbackState.isPlaying, position);
 
@@ -138,6 +136,34 @@ function setupSocket(io) {
       if (chatMsg) {
         io.to(formattedRoomId).emit('chat_received', chatMsg);
       }
+    });
+
+    // Update participant nickname / profile picture while in room
+    socket.on('update_profile', ({ roomId, userId, nickname, profilePicture }) => {
+      if (!roomId || !userId) return;
+      const formattedRoomId = roomId.toUpperCase();
+      const result = roomStore.updateParticipantProfile(formattedRoomId, userId, nickname, profilePicture);
+      if (result.error) {
+        socket.emit('error_message', { message: result.error });
+        return;
+      }
+
+      const { room, participant, oldNickname } = result;
+      if (oldNickname && oldNickname !== participant.nickname) {
+        const sysMsg = roomStore.addSystemMessage(
+          formattedRoomId,
+          `${oldNickname} changed their nickname to ${participant.nickname}`
+        );
+        if (sysMsg) {
+          io.to(formattedRoomId).emit('chat_received', sysMsg);
+        }
+      }
+
+      io.to(formattedRoomId).emit('participants_updated', {
+        participants: room.participants,
+        hostId: room.hostId,
+        hostNickname: room.hostNickname
+      });
     });
 
     // Disconnect event

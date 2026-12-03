@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, MessageSquare, ArrowDown } from 'lucide-react';
 
-export default function ChatBox({ messages = [], onSendMessage, currentUserId }) {
+export default function ChatBox({ messages = [], onSendMessage, currentUserId, inputRef }) {
   const [inputMsg, setInputMsg] = useState('');
   const [showScrollButton, setShowScrollButton] = useState(false);
   const chatContainerRef = useRef(null);
@@ -165,6 +165,7 @@ export default function ChatBox({ messages = [], onSendMessage, currentUserId })
         className="p-3 border-t border-[#2A2A2A] bg-[#0D0D0D] flex space-x-2 rounded-b-xl z-10"
       >
         <input
+          ref={inputRef}
           type="text"
           value={inputMsg}
           onChange={(e) => setInputMsg(e.target.value)}

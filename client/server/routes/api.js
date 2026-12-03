@@ -53,7 +53,7 @@ router.post('/rooms', (req, res) => {
     roomId: room.roomId,
     hostId: hostUserId,
     hostLanIp,
-    shareUrl: `http://${hostLanIp}:${port}/room/${room.roomId}`,
+    shareUrl: `http://${hostLanIp}:${port}/${room.roomId}`,
     room
   });
 });
@@ -74,20 +74,28 @@ router.post('/rooms/:roomId/join', (req, res) => {
   res.json({
     userId: result.userId,
     roomId: result.room.roomId,
-    shareUrl: `http://${hostLanIp}:${port}/room/${result.room.roomId}`,
+    shareUrl: `http://${hostLanIp}:${port}/${result.room.roomId}`,
     room: result.room
   });
 });
 
-// Upload Local Media File (Host only)
-router.post('/rooms/:roomId/media', upload.single('media'), (req, res) => {
+// Host Authorization Middleware for Uploads & Media Management
+const verifyHostAuth = (req, res, next) => {
   const { roomId } = req.params;
   const userId = req.headers['x-user-id'];
   const room = roomStore.getRoom(roomId);
   if (!room) return res.status(404).json({ error: 'Room not found.' });
   if (room.hostId !== userId) {
-    return res.status(403).json({ error: 'Only the room host can select or upload media.' });
+    return res.status(403).json({ error: 'Only the room host can manage media.' });
   }
+  req.room = room;
+  next();
+};
+
+// Upload Local Media File (Host only)
+router.post('/rooms/:roomId/media', verifyHostAuth, upload.single('media'), (req, res) => {
+  const { roomId } = req.params;
+  const room = req.room;
   if (!req.file) return res.status(400).json({ error: 'No media file was uploaded.' });
 
   const mediaData = {
@@ -101,6 +109,63 @@ router.post('/rooms/:roomId/media', upload.single('media'), (req, res) => {
 
   roomStore.updateMedia(roomId, mediaData);
   res.json({ message: 'Media selected successfully.', media: mediaData, room });
+});
+
+// Delete Uploaded Media Files for a Room (Host only)
+router.delete('/rooms/:roomId/media', verifyHostAuth, (req, res) => {
+  const { roomId } = req.params;
+  const room = req.room;
+  const resolvedUploadsDir = path.resolve(UPLOADS_DIR);
+
+  const filesToCheck = [];
+  if (Array.isArray(room.uploadedFiles)) {
+    filesToCheck.push(...room.uploadedFiles);
+  }
+  if (room.currentMedia && !filesToCheck.some(f => f.filePath === room.currentMedia.filePath)) {
+    filesToCheck.push(room.currentMedia);
+  }
+
+  const deletedFiles = [];
+  const seenPaths = new Set();
+
+  for (const media of filesToCheck) {
+    if (!media?.filePath) continue;
+    const resolvedPath = path.resolve(media.filePath);
+    if (seenPaths.has(resolvedPath)) continue;
+    seenPaths.add(resolvedPath);
+
+    const relative = path.relative(resolvedUploadsDir, resolvedPath);
+    if (relative.startsWith('..') || path.isAbsolute(relative)) {
+      continue;
+    }
+
+    if (fs.existsSync(resolvedPath)) {
+      try {
+        fs.unlinkSync(resolvedPath);
+        deletedFiles.push(media.originalName || media.fileName);
+      } catch (err) {
+        console.error('Failed to delete uploaded media file:', resolvedPath, err.message);
+        return res.status(500).json({ error: 'Failed to delete uploaded media file from disk.' });
+      }
+    }
+  }
+
+  roomStore.clearMedia(roomId);
+
+  const io = req.app.get('io');
+  if (io) {
+    io.to(room.roomId).emit('media_updated', {
+      media: null,
+      playbackState: room.playbackState
+    });
+  }
+
+  res.json({
+    message: 'Uploaded media deleted.',
+    deletedCount: deletedFiles.length,
+    deletedFiles,
+    room
+  });
 });
 
 // Stream Media (HTTP Range Requests + Path Security)

@@ -38,6 +38,7 @@ class RoomStore {
         }
       ],
       currentMedia: null,
+      uploadedFiles: [],
       playbackState: {
         isPlaying: false,
         position: 0,
@@ -101,6 +102,38 @@ class RoomStore {
     return room;
   }
 
+  updateParticipantProfile(roomId, userId, nickname, profilePicture) {
+    const room = this.getRoom(roomId);
+    if (!room) return { error: 'Room not found.' };
+
+    const cleanNickname = typeof nickname === 'string' ? nickname.trim().slice(0, 20) : '';
+    if (!cleanNickname) {
+      return { error: 'Please enter a valid nickname.' };
+    }
+
+    const duplicateNick = room.participants.find(
+      p => p.userId !== userId && p.nickname.toLowerCase() === cleanNickname.toLowerCase() && p.connected
+    );
+    if (duplicateNick) {
+      return { error: 'Nickname is already taken in this room.' };
+    }
+
+    const participant = room.participants.find(p => p.userId === userId);
+    if (!participant) return { error: 'Participant not found.' };
+
+    const oldNickname = participant.nickname;
+    participant.nickname = cleanNickname;
+    if (profilePicture !== undefined) {
+      participant.profilePicture = profilePicture || null;
+    }
+
+    if (participant.isHost || room.hostId === userId) {
+      room.hostNickname = cleanNickname;
+    }
+
+    return { room, participant, oldNickname };
+  }
+
   removeParticipantBySocketId(socketId) {
     for (const [roomId, room] of this.rooms.entries()) {
       const pIndex = room.participants.findIndex(p => p.socketId === socketId);
@@ -142,6 +175,25 @@ class RoomStore {
     const room = this.getRoom(roomId);
     if (!room) return false;
     room.currentMedia = mediaData;
+    if (mediaData) {
+      if (!Array.isArray(room.uploadedFiles)) {
+        room.uploadedFiles = [];
+      }
+      room.uploadedFiles.push(mediaData);
+    }
+    room.playbackState = {
+      isPlaying: false,
+      position: 0,
+      lastUpdated: Date.now()
+    };
+    return true;
+  }
+
+  clearMedia(roomId) {
+    const room = this.getRoom(roomId);
+    if (!room) return false;
+    room.currentMedia = null;
+    room.uploadedFiles = [];
     room.playbackState = {
       isPlaying: false,
       position: 0,
@@ -153,9 +205,11 @@ class RoomStore {
   updatePlayback(roomId, isPlaying, position) {
     const room = this.getRoom(roomId);
     if (!room) return null;
+    const parsedPosition = parseFloat(position);
+    const safePosition = Number.isFinite(parsedPosition) && parsedPosition >= 0 ? parsedPosition : 0;
     room.playbackState = {
       isPlaying: Boolean(isPlaying),
-      position: parseFloat(position) || 0,
+      position: safePosition,
       lastUpdated: Date.now()
     };
     return room.playbackState;

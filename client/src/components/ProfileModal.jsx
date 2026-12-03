@@ -1,23 +1,66 @@
-import React, { useState } from 'react';
-import { User, Camera, Check, X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { User, Camera, Check, X, LogOut } from 'lucide-react';
 
-export default function ProfileModal({ isOpen, onClose, onSave, initialProfile }) {
+export default function ProfileModal({
+  isOpen,
+  onClose,
+  onSave,
+  onLogout,
+  initialProfile,
+  roomParticipants = [],
+  currentUserId = null,
+  pendingRoomCode = '',
+  externalError = ''
+}) {
   const [nickname, setNickname] = useState(initialProfile?.nickname || '');
   const [profilePicture, setProfilePicture] = useState(initialProfile?.profilePicture || '');
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (isOpen) {
+      setNickname(initialProfile?.nickname || '');
+      setProfilePicture(initialProfile?.profilePicture || '');
+      setError(externalError || '');
+    }
+  }, [isOpen, initialProfile, externalError]);
+
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const isEditingExisting = Boolean(initialProfile?.nickname);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const cleanNick = nickname.trim();
     if (!cleanNick) {
       setError('Please enter a valid nickname.');
       return;
     }
+
+    if (roomParticipants.length > 0) {
+      const duplicate = roomParticipants.find(
+        (p) =>
+          p.userId !== currentUserId &&
+          p.nickname?.toLowerCase() === cleanNick.toLowerCase() &&
+          p.connected !== false
+      );
+      if (duplicate) {
+        setError('Nickname is already taken in this room.');
+        return;
+      }
+    }
+
     setError('');
-    onSave({ nickname: cleanNick, profilePicture });
-    onClose();
+    const result = await onSave({ nickname: cleanNick, profilePicture });
+    if (result !== false) {
+      onClose();
+    }
+  };
+
+  const handleLogoutClick = () => {
+    setNickname('');
+    setProfilePicture('');
+    setError('');
+    if (onLogout) onLogout();
   };
 
   const handleImageUpload = (e) => {
@@ -65,15 +108,27 @@ export default function ProfileModal({ isOpen, onClose, onSave, initialProfile }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
       <div className="bg-[#141414] border border-[#2A2A2A] rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 text-[#B3B3B3] hover:text-white p-1 rounded-full hover:bg-[#1F1F1F]"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        {isEditingExisting && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute top-4 right-4 text-[#B3B3B3] hover:text-white p-1 rounded-full hover:bg-[#1F1F1F] cursor-pointer"
+            aria-label="Close profile modal"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
 
-        <h2 className="text-2xl font-bold text-white mb-1">Your Profile</h2>
-        <p className="text-sm text-[#B3B3B3] mb-6">Choose how your friends see you in LocalWatch</p>
+        <h2 className="text-2xl font-bold text-white mb-1">
+          {pendingRoomCode ? `Join Room ${pendingRoomCode}` : 'Your Profile'}
+        </h2>
+        <p className="text-sm text-[#B3B3B3] mb-6">
+          {pendingRoomCode
+            ? 'Enter your nickname to join the watch party directly'
+            : isEditingExisting
+              ? 'Update your nickname or profile picture'
+              : 'Choose how your friends see you in LocalWatch'}
+        </p>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Avatar preview & Upload */}
@@ -101,6 +156,15 @@ export default function ProfileModal({ isOpen, onClose, onSave, initialProfile }
               </label>
             </div>
             <span className="text-xs text-[#777777]">Click avatar to change image (Optional)</span>
+            {profilePicture && (
+              <button
+                type="button"
+                onClick={() => setProfilePicture('')}
+                className="text-xs text-red-400 hover:text-red-300 cursor-pointer"
+              >
+                Remove photo
+              </button>
+            )}
           </div>
 
           {/* Nickname Input */}
@@ -124,13 +188,32 @@ export default function ProfileModal({ isOpen, onClose, onSave, initialProfile }
 
           {error && <p className="text-sm text-red-500 font-medium">{error}</p>}
 
-          <button
-            type="submit"
-            className="w-full bg-[#E5093F] hover:bg-[#F31A50] text-white font-semibold py-3 px-6 rounded-lg transition-colors shadow-lg shadow-[#E5093F]/20 flex items-center justify-center space-x-2"
-          >
-            <Check className="w-5 h-5" />
-            <span>Save Profile</span>
-          </button>
+          <div className="space-y-3">
+            <button
+              type="submit"
+              className="w-full bg-[#E5093F] hover:bg-[#F31A50] text-white font-semibold py-3 px-6 rounded-lg transition-colors shadow-lg shadow-[#E5093F]/20 flex items-center justify-center space-x-2 cursor-pointer"
+            >
+              <Check className="w-5 h-5" />
+              <span>
+                {pendingRoomCode
+                  ? `Join Room ${pendingRoomCode}`
+                  : isEditingExisting
+                    ? 'Save Changes'
+                    : 'Save Profile'}
+              </span>
+            </button>
+
+            {isEditingExisting && onLogout && (
+              <button
+                type="button"
+                onClick={handleLogoutClick}
+                className="w-full bg-[#1F1F1F] hover:bg-red-950/40 text-red-400 hover:text-red-300 border border-[#2A2A2A] hover:border-red-500/40 font-semibold py-2.5 px-6 rounded-lg transition-colors flex items-center justify-center space-x-2 cursor-pointer text-sm"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Logout &amp; Delete User Details</span>
+              </button>
+            )}
+          </div>
         </form>
       </div>
     </div>

@@ -50,3 +50,5 @@ export default function DashboardHeader({ userProfile, onOpenProfileModal, hostL
     </header>
   );
 }
+
+//

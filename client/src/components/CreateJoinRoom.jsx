@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { PlusCircle, LogIn, Copy, Check, Tv, ArrowRight } from 'lucide-react';
+import { copyToClipboard } from '../utils/clipboard';
 
 export default function CreateJoinRoom({ onCreateRoom, onJoinRoom, hostLanIp, initialRoomCode = '' }) {
   const [roomCode, setRoomCode] = useState(initialRoomCode);
@@ -29,12 +30,21 @@ export default function CreateJoinRoom({ onCreateRoom, onJoinRoom, hostLanIp, in
     onJoinRoom(cleanCode);
   };
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (createdRoomData?.shareUrl) {
-      navigator.clipboard.writeText(createdRoomData.shareUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      const ok = await copyToClipboard(createdRoomData.shareUrl);
+      if (ok) {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }
     }
+  };
+
+  const handleRoomCodeChange = (e) => {
+    const raw = e.target.value.trim();
+    const roomMatch = raw.match(/(?:\/room\/|\/)([A-Za-z0-9]{6})\/?$/i);
+    const extracted = roomMatch ? roomMatch[1] : raw;
+    setRoomCode(extracted.toUpperCase().slice(0, 6));
   };
 
   return (
@@ -90,7 +100,7 @@ export default function CreateJoinRoom({ onCreateRoom, onJoinRoom, hostLanIp, in
             <p className="text-[#B3B3B3] text-sm mb-6">Enter the 6-character room code shared by the host.</p>
           </div>
           <form onSubmit={handleJoinSubmit} className="space-y-4">
-            <input type="text" value={roomCode} onChange={(e) => setRoomCode(e.target.value.toUpperCase())} placeholder="e.g. ABX72K" maxLength={6} className="w-full bg-[#1F1F1F] border border-[#2A2A2A] focus:border-[#E5093F] text-white font-mono font-bold tracking-widest text-center text-lg rounded-xl px-4 py-3 outline-none" required />
+            <input type="text" value={roomCode} onChange={handleRoomCodeChange} placeholder="e.g. ABX72K" className="w-full bg-[#1F1F1F] border border-[#2A2A2A] focus:border-[#E5093F] text-white font-mono font-bold tracking-widest text-center text-lg rounded-xl px-4 py-3 outline-none" required />
             <button type="submit" className="w-full bg-[#2A2A2A] hover:bg-[#333] border border-transparent hover:border-[#E5093F] text-white font-bold py-4 px-6 rounded-xl flex items-center justify-center space-x-2">
               <LogIn className="w-5 h-5" />
               <span>Join Room</span>

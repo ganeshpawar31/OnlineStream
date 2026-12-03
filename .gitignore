@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+client/server/node_modules/
+
+# Uploaded media files
+server/uploads/
+client/server/uploads/
+
+# Environment and logs
+.env
+.env.local
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db

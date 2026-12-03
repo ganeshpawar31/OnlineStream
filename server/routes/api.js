@@ -53,7 +53,7 @@ router.post('/rooms', (req, res) => {
     roomId: room.roomId,
     hostId: hostUserId,
     hostLanIp,
-    shareUrl: `http://${hostLanIp}:${port}/room/${room.roomId}`,
+    shareUrl: `http://${hostLanIp}:${port}/${room.roomId}`,
     room
   });
 });
@@ -74,7 +74,7 @@ router.post('/rooms/:roomId/join', (req, res) => {
   res.json({
     userId: result.userId,
     roomId: result.room.roomId,
-    shareUrl: `http://${hostLanIp}:${port}/room/${result.room.roomId}`,
+    shareUrl: `http://${hostLanIp}:${port}/${result.room.roomId}`,
     room: result.room
   });
 });
@@ -109,6 +109,63 @@ router.post('/rooms/:roomId/media', verifyHostAuth, upload.single('media'), (req
 
   roomStore.updateMedia(roomId, mediaData);
   res.json({ message: 'Media selected successfully.', media: mediaData, room });
+});
+
+// Delete Uploaded Media Files for a Room (Host only)
+router.delete('/rooms/:roomId/media', verifyHostAuth, (req, res) => {
+  const { roomId } = req.params;
+  const room = req.room;
+  const resolvedUploadsDir = path.resolve(UPLOADS_DIR);
+
+  const filesToCheck = [];
+  if (Array.isArray(room.uploadedFiles)) {
+    filesToCheck.push(...room.uploadedFiles);
+  }
+  if (room.currentMedia && !filesToCheck.some(f => f.filePath === room.currentMedia.filePath)) {
+    filesToCheck.push(room.currentMedia);
+  }
+
+  const deletedFiles = [];
+  const seenPaths = new Set();
+
+  for (const media of filesToCheck) {
+    if (!media?.filePath) continue;
+    const resolvedPath = path.resolve(media.filePath);
+    if (seenPaths.has(resolvedPath)) continue;
+    seenPaths.add(resolvedPath);
+
+    const relative = path.relative(resolvedUploadsDir, resolvedPath);
+    if (relative.startsWith('..') || path.isAbsolute(relative)) {
+      continue;
+    }
+
+    if (fs.existsSync(resolvedPath)) {
+      try {
+        fs.unlinkSync(resolvedPath);
+        deletedFiles.push(media.originalName || media.fileName);
+      } catch (err) {
+        console.error('Failed to delete uploaded media file:', resolvedPath, err.message);
+        return res.status(500).json({ error: 'Failed to delete uploaded media file from disk.' });
+      }
+    }
+  }
+
+  roomStore.clearMedia(roomId);
+
+  const io = req.app.get('io');
+  if (io) {
+    io.to(room.roomId).emit('media_updated', {
+      media: null,
+      playbackState: room.playbackState
+    });
+  }
+
+  res.json({
+    message: 'Uploaded media deleted.',
+    deletedCount: deletedFiles.length,
+    deletedFiles,
+    room
+  });
 });
 
 // Stream Media (HTTP Range Requests + Path Security)

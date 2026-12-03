@@ -1,12 +1,14 @@
 import React from 'react';
-import { Film, Copy, Check, LogOut, Wifi, User as UserIcon } from 'lucide-react';
+import { Film, Copy, Check, LogOut, Wifi, Link as LinkIcon } from 'lucide-react';
 
 export default function Header({ 
   userProfile, 
   room, 
   shareUrl, 
   copied, 
+  copiedCode,
   onCopyLink, 
+  onCopyCode,
   onLeaveRoom, 
   onOpenProfileModal,
   hostLanIp
@@ -31,7 +33,7 @@ export default function Header({
         </div>
       </div>
 
-      {/* Center Room Code & Copy Link if in room */}
+      {/* Center Room Code & Copy Controls if in room */}
       {room && (
         <div className="flex items-center space-x-2 bg-[#141414] border border-[#2A2A2A] rounded-full px-3 py-1.5">
           <span className="text-xs text-[#B3B3B3]">ROOM:</span>
@@ -39,14 +41,34 @@ export default function Header({
             {room.roomId}
           </span>
           <button
-            onClick={onCopyLink}
-            className="ml-1 p-1 hover:bg-[#1F1F1F] rounded-full text-[#B3B3B3] hover:text-white transition-colors"
-            title="Copy Shareable LAN Link"
+            type="button"
+            onClick={onCopyCode}
+            className="ml-1 p-1 hover:bg-[#1F1F1F] rounded-full text-[#B3B3B3] hover:text-white transition-colors cursor-pointer flex items-center space-x-1"
+            title="Copy Room Code"
           >
-            {copied ? (
+            {copiedCode ? (
               <Check className="w-4 h-4 text-emerald-400" />
             ) : (
               <Copy className="w-4 h-4" />
+            )}
+          </button>
+          <span className="h-3.5 w-px bg-[#2A2A2A]" />
+          <button
+            type="button"
+            onClick={onCopyLink}
+            className="px-2 py-0.5 hover:bg-[#1F1F1F] rounded-full text-[#B3B3B3] hover:text-white transition-colors cursor-pointer flex items-center space-x-1 text-xs"
+            title="Copy Shareable LAN Link"
+          >
+            {copied ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="text-emerald-400 hidden sm:inline">Copied</span>
+              </>
+            ) : (
+              <>
+                <LinkIcon className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Link</span>
+              </>
             )}
           </button>
         </div>
@@ -56,8 +78,10 @@ export default function Header({
       <div className="flex items-center space-x-3">
         {userProfile && (
           <button
+            type="button"
             onClick={onOpenProfileModal}
-            className="flex items-center space-x-2.5 bg-[#141414] hover:bg-[#1F1F1F] border border-[#2A2A2A] px-3 py-1.5 rounded-full transition-colors"
+            title="Edit Profile / Logout"
+            className="flex items-center space-x-2.5 bg-[#141414] hover:bg-[#1F1F1F] border border-[#2A2A2A] px-3 py-1.5 rounded-full transition-colors cursor-pointer"
           >
             {userProfile.profilePicture ? (
               <img

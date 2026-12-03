@@ -54,21 +54,57 @@ export async function getRoom(roomId) {
   return handleJsonResponse(res, 'Room not found.');
 }
 
-export async function uploadMedia(roomId, userId, file) {
-  const formData = new FormData();
-  formData.append('media', file);
+export function uploadMedia(roomId, userId, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const formData = new FormData();
+    formData.append('media', file);
 
-  const res = await fetch(`${API_BASE}/rooms/${roomId}/media`, {
-    method: 'POST',
-    headers: {
-      'x-user-id': userId
-    },
-    body: formData
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_BASE}/rooms/${roomId}/media`);
+    xhr.setRequestHeader('x-user-id', userId);
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && typeof onProgress === 'function') {
+        const percent = Math.min(100, Math.round((event.loaded / event.total) * 100));
+        onProgress(percent, event.loaded, event.total);
+      }
+    };
+
+    xhr.onload = () => {
+      let data = null;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        reject(new Error(`Backend server returned invalid response (${xhr.status}).`));
+        return;
+      }
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(data);
+      } else {
+        reject(new Error(data?.error || 'Failed to upload media file.'));
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(new Error('Network error while uploading media file.'));
+    };
+
+    xhr.send(formData);
   });
-
-  return handleJsonResponse(res, 'Failed to upload media file.');
 }
 
-export function getMediaUrl(roomId) {
-  return `${API_BASE}/rooms/${roomId}/media`;
+export function getMediaUrl(roomId, mediaId = null) {
+  const base = `${API_BASE}/rooms/${roomId}/media`;
+  return mediaId ? `${base}?v=${encodeURIComponent(mediaId)}` : base;
+}
+
+export async function deleteRoomMedia(roomId, userId) {
+  const res = await fetch(`${API_BASE}/rooms/${roomId}/media`, {
+    method: 'DELETE',
+    headers: {
+      'x-user-id': userId
+    }
+  });
+  return handleJsonResponse(res, 'Failed to delete uploaded media.');
 }
